@@ -31,7 +31,16 @@ def main():
     if args.verbose:
         print(f"User prompt: {args.user_prompt}")
 
-    generate_content(client, messages, args.verbose, system_prompt)
+    for _ in range(20):
+        try:
+            final_response = generate_content(client, messages, args.verbose, system_prompt)
+            if final_response:
+                print("Final response:")
+                print(final_response)
+                return
+        except Exception as e:
+            print(f"Error in generate_content: {e}")
+        
 
 def generate_content(client, messages, verbose, prompt):
     available_functions = types.Tool(
@@ -50,6 +59,9 @@ def generate_content(client, messages, verbose, prompt):
             tools=[available_functions], system_instruction=prompt
             ),
     )
+    
+    for msg in response.candidates:
+        messages.append(msg.content)
     
     usage = response.usage_metadata
     if usage == None:
@@ -74,8 +86,12 @@ def generate_content(client, messages, verbose, prompt):
             if verbose:
                 print(f"-> {function_call_result.parts[0].function_response.response}")
 
-    print("Response:")
-    print(response.text)
+    user_messages = types.Content(role="user", parts=function_responses)
+    messages.append(user_messages)
+
+    if response.function_calls == None and response.text != None:
+        return response.text
+
 
 if __name__ == "__main__":
     main()
